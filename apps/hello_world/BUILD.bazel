@@ -1,0 +1,20 @@
+load("@rules_android//rules:rules.bzl", "android_binary", "android_library")
+load("//tools:flash.bzl", "wear_flash")
+
+android_library(
+    name = "lib",
+    srcs = ["MainActivity.java"],
+    manifest = "AndroidManifest.xml",
+)
+
+android_binary(
+    name = "app",
+    manifest = "AndroidManifest.xml",
+    deps = [":lib"],
+)
+
+wear_flash(
+    name = "flash",
+    activity = "dev.kayce.watch.helloworld/.MainActivity",
+    apk = ":app.apk",
+)

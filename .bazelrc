@@ -1,0 +1,23 @@
+common --enable_platform_specific_config
+
+# Hermetic JDK 17 (downloaded by rules_java on Linux and macOS)
+common --java_language_version=17
+common --java_runtime_version=remotejdk_17
+common --tool_java_language_version=17
+common --tool_java_runtime_version=remotejdk_17
+
+# Use prebuilt protoc so no host C++ toolchain is required
+common --@protobuf//bazel/toolchains:prefer_prebuilt_protoc
+common --incompatible_enable_proto_toolchain_resolution
+
+# Pure Java/Kotlin builds do not need an NDK or Android C++ platform transition.
+# If you later add JNI/native code (via android.ndk in MODULE.bazel), set:
+#   common --android_platforms=@rules_android//:armeabi-v7a
+# (Pixel Watch 3 runs a 32-bit armeabi-v7a Wear OS userspace.)
+common --android_platforms=
+
+# Accept the Android SDK license for the hermetic SDK version pinned in MODULE.bazel
+common --repo_env=ACCEPTED_ANDROID_SDK_LICENSE_VERSION=35
+
+common --test_output=errors
+common --verbose_failures

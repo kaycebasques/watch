@@ -1,0 +1,5 @@
+alias(
+    name = "adb",
+    actual = "//tools:adb",
+    visibility = ["//visibility:public"],
+)

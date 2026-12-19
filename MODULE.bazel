@@ -1,0 +1,34 @@
+module(
+    name = "watch",
+    version = "0.0.1",
+)
+
+bazel_dep(name = "hermetic_android_toolchains", version = "0.6.0", dev_dependency = True)
+bazel_dep(name = "protobuf", version = "35.1", dev_dependency = True)
+bazel_dep(name = "rules_android", version = "0.8.3")
+bazel_dep(name = "rules_java", version = "10.0.0")
+bazel_dep(name = "rules_shell", version = "0.10.0")
+
+android = use_extension(
+    "@hermetic_android_toolchains//:extensions.bzl",
+    "android",
+    dev_dependency = True,
+)
+android.sdk(
+    build_tools_version = "35.0.0",
+    version = "35",
+)
+use_repo(android, "androidsdk")
+
+# Redirect @rules_android's @androidsdk repo to the hermetic SDK (Linux & macOS).
+rules_android_sdk = use_extension(
+    "@rules_android//rules/android_sdk_repository:rule.bzl",
+    "android_sdk_repository_extension",
+    dev_dependency = True,
+)
+override_repo(rules_android_sdk, "androidsdk")
+
+register_toolchains(
+    "@androidsdk//:all",
+    dev_dependency = True,
+)
