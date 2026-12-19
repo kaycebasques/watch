@@ -8,17 +8,9 @@ no emulators, and no host JDK, Android SDK, or `adb` installation required.
 
 ### Host (Linux or macOS)
 
-Install [Bazelisk](https://github.com/bazelbuild/bazelisk) (which automatically
-fetches the Bazel version pinned in `.bazelversion`):
-
-```bash
-# macOS
-brew install bazelisk
-
-# Linux (x86_64)
-curl -Lo ~/.local/bin/bazel https://github.com/bazelbuild/bazelisk/releases/latest/download/bazelisk-linux-amd64
-chmod +x ~/.local/bin/bazel
-```
+No host installation is required beyond `bash` and `curl`. The checked-in
+`./bazelisk` wrapper automatically downloads and SHA-256-verifies Bazelisk into
+`.bazelisk/`, which in turn fetches the Bazel version pinned in `.bazelversion`.
 
 Everything else—JDK 17 (`remotejdk_17`), Android SDK API 35, `build-tools`,
 `platform-tools` (`adb`), and build helpers—is fetched hermetically by Bazel
@@ -44,8 +36,8 @@ and [`rules_android`](https://github.com/bazelbuild/rules_android).
      Wi-Fi**, pair once, and connect using Bazel's hermetic `adb`:
 
      ```bash
-     bazel run //:adb -- pair <ip>:<pairing-port>
-     bazel run //:adb -- connect <ip>:<port>
+     ./bazelisk run //:adb -- pair <ip>:<pairing-port>
+     ./bazelisk run //:adb -- connect <ip>:<port>
      ```
 
 > **Note:** Apps installed via `adb install` are exempt from Android Developer
@@ -59,38 +51,38 @@ and [`rules_android`](https://github.com/bazelbuild/rules_android).
 Verify that your watch is visible over ADB:
 
 ```bash
-bazel run //:adb -- devices
+./bazelisk run //:adb -- devices
 ```
 
 Build the APK without flashing:
 
 ```bash
-bazel build //apps/hello_world:app
+./bazelisk build //apps/hello_world:app
 ```
 
 Build, install, and launch `Hello, world!` on the watch in one command:
 
 ```bash
-bazel run //apps/hello_world:flash
+./bazelisk run //apps/hello_world:flash
 ```
 
 Useful options and day-to-day commands:
 
 ```bash
 # Target a specific device when multiple ADB devices are attached
-bazel run //apps/hello_world:flash -- -s <serial>
+./bazelisk run //apps/hello_world:flash -- -s <serial>
 
 # Install without launching the activity
-bazel run //apps/hello_world:flash -- --no-launch
+./bazelisk run //apps/hello_world:flash -- --no-launch
 
 # Preview the exact adb commands without executing them
-bazel run //apps/hello_world:flash -- --dry-run
+./bazelisk run //apps/hello_world:flash -- --dry-run
 
 # Stream watch logs via hermetic adb
-bazel run //:adb -- logcat
+./bazelisk run //:adb -- logcat
 
 # Check the watch's Android API level
-bazel run //:adb -- shell getprop ro.build.version.sdk
+./bazelisk run //:adb -- shell getprop ro.build.version.sdk
 ```
 
 > **Note:** The first build downloads and caches the hermetic toolchains (~1–2
@@ -107,6 +99,7 @@ bazel run //:adb -- shell getprop ro.build.version.sdk
 ├── BUILD.bazel                  # Top-level //:adb alias
 ├── MODULE.bazel                 # rules_android + hermetic_android_toolchains
 ├── MODULE.bazel.lock            # Portable Bzlmod lockfile (Linux & macOS)
+├── bazelisk                     # Self-bootstrapping Bazelisk wrapper (Linux & macOS)
 ├── apps/
 │   └── hello_world/
 │       ├── AndroidManifest.xml  # Standalone Wear OS manifest (minSdk 34, targetSdk 35)
@@ -125,7 +118,7 @@ bazel run //:adb -- shell getprop ro.build.version.sdk
    `AndroidManifest.xml` (including `<uses-feature android:name="android.hardware.type.watch" />`
    and `<meta-data android:name="com.google.android.wearable.standalone" android:value="true" />`),
    source files, and a `BUILD.bazel` using `android_binary` + `wear_flash`.
-2. Build and flash with `bazel run //apps/<your_app>:flash`.
+2. Build and flash with `./bazelisk run //apps/<your_app>:flash`.
 
 ### Notes for future expansion
 
@@ -231,16 +224,16 @@ or a Gradle WFF template), install and activate it through the hermetic `adb`:
 
 ```bash
 # Install the watch face APK
-bazel run //:adb -- install -r path/to/watchface.apk
+./bazelisk run //:adb -- install -r path/to/watchface.apk
 
 # Switch straight to the watch face (or long-press on the watch -> Add new)
-bazel run //:adb -- shell am broadcast \
+./bazelisk run //:adb -- shell am broadcast \
   -a com.google.android.wearable.app.DEBUG_SURFACE \
   --es operation set-watchface \
   --es watchFaceId dev.kayce.watch.myface
 
 # Check for XML or runtime errors
-bazel run //:adb -- logcat | grep -i -E "watchface|WatchFace"
+./bazelisk run //:adb -- logcat | grep -i -E "watchface|WatchFace"
 ```
 
 Google also publishes standalone CLI validators in
