@@ -21,3 +21,6 @@ common --repo_env=ACCEPTED_ANDROID_SDK_LICENSE_VERSION=35
 
 common --test_output=errors
 common --verbose_failures
+
+# Local untracked overrides (e.g. API keys). Never committed to git.
+try-import %workspace%/.bazelrc.user

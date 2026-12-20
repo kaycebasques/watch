@@ -46,7 +46,7 @@ and [`rules_android`](https://github.com/bazelbuild/rules_android).
 
 ---
 
-## Quickstart: Build and flash `Hello, world!`
+## Quickstart: Build and flash
 
 Verify that your watch is visible over ADB:
 
@@ -54,19 +54,38 @@ Verify that your watch is visible over ADB:
 ./bazelisk run //:adb -- devices
 ```
 
-Build the APK without flashing:
+### `Hello, world!` (`//apps/hello_world`)
 
 ```bash
-./bazelisk build //apps/hello_world:app
+./bazelisk build //apps/hello_world:app   # Build only
+./bazelisk run //apps/hello_world:flash   # Build, install, and launch
 ```
 
-Build, install, and launch `Hello, world!` on the watch in one command:
+### English → Brazilian Portuguese speech translator (`//apps/translate`)
 
-```bash
-./bazelisk run //apps/hello_world:flash
-```
+Opens straight into listening mode; tap **Stop** to send the recorded English
+audio to Gemini (`gemini-3.5-flash-lite` for verbatim translation +
+`gemini-3.8-flash-lite-tts` with `pt-BR` voice for speech synthesis), display
+the Brazilian Portuguese phrase, and play it back on the watch speaker.
 
-Useful options and day-to-day commands:
+1. Add your Gemini API key to a gitignored `.bazelrc.user` at the repo root
+   (**never commit this file**):
+
+   ```bash
+   printf 'build --//apps/translate:gemini_api_key=%s\n' "$GEMINI_API_KEY" > .bazelrc.user
+   chmod 600 .bazelrc.user
+   ```
+
+2. Build, install, and launch on the watch:
+
+   ```bash
+   ./bazelisk run //apps/translate:flash
+   ```
+
+   Approve the microphone prompt on the watch on first launch (or pre-grant via
+   `./bazelisk run //:adb -- shell pm grant dev.kayce.watch.translate android.permission.RECORD_AUDIO`).
+
+### Useful options and day-to-day commands
 
 ```bash
 # Target a specific device when multiple ADB devices are attached
@@ -101,13 +120,20 @@ Useful options and day-to-day commands:
 ├── MODULE.bazel.lock            # Portable Bzlmod lockfile (Linux & macOS)
 ├── bazelisk                     # Self-bootstrapping Bazelisk wrapper (Linux & macOS)
 ├── apps/
-│   └── hello_world/
-│       ├── AndroidManifest.xml  # Standalone Wear OS manifest (minSdk 34, targetSdk 35)
-│       ├── BUILD.bazel          # android_library, android_binary, wear_flash
-│       └── MainActivity.java    # Centered "Hello, world!" Activity
+│   ├── hello_world/
+│   │   ├── AndroidManifest.xml  # Standalone Wear OS manifest (minSdk 34, targetSdk 35)
+│   │   ├── BUILD.bazel          # android_library, android_binary, wear_flash
+│   │   └── MainActivity.java    # Centered "Hello, world!" Activity
+│   └── translate/
+│       ├── AndroidManifest.xml  # Standalone Wear OS manifest + RECORD_AUDIO/INTERNET
+│       ├── BUILD.bazel          # gemini_api_key flag, TranslateConfig, app, flash
+│       ├── GeminiTranslator.java # Gemini REST audio translate + pt-BR TTS client
+│       ├── MainActivity.java    # Auto-listen, Stop, display + play pt-BR audio
+│       └── WavUtil.java         # 16-bit mono PCM -> RIFF/WAVE encoder
 └── tools/
     ├── BUILD.bazel              # //tools:adb wrapper target
     ├── adb.sh                   # Invokes @androidsdk//:platform-tools/adb via runfiles
+    ├── build_config.bzl         # Untracked build-flag -> Java config generator
     ├── flash.bzl                # wear_flash() macro for installing/launching APKs
     └── flash.sh                 # Runs hermetic adb install + am start
 ```

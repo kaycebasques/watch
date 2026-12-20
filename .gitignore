@@ -1,4 +1,6 @@
 /bazel-*
 /.bazelisk/
 /.bazelrc.user
+.env
+*.env
 .DS_Store

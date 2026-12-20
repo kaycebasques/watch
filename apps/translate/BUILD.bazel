@@ -1,0 +1,40 @@
+load("@rules_android//rules:rules.bzl", "android_binary", "android_library")
+load("//tools:build_config.bzl", "generate_build_config", "string_flag")
+load("//tools:flash.bzl", "wear_flash")
+
+string_flag(
+    name = "gemini_api_key",
+    build_setting_default = "",
+)
+
+generate_build_config(
+    name = "translate_config",
+    class_name = "TranslateConfig",
+    package_name = "dev.kayce.watch.translate",
+    string_fields = {
+        "GEMINI_API_KEY": ":gemini_api_key",
+    },
+)
+
+android_library(
+    name = "lib",
+    srcs = [
+        "GeminiTranslator.java",
+        "MainActivity.java",
+        "WavUtil.java",
+        ":translate_config",
+    ],
+    manifest = "AndroidManifest.xml",
+)
+
+android_binary(
+    name = "app",
+    manifest = "AndroidManifest.xml",
+    deps = [":lib"],
+)
+
+wear_flash(
+    name = "flash",
+    activity = "dev.kayce.watch.translate/.MainActivity",
+    apk = ":app.apk",
+)
