@@ -15,15 +15,20 @@ import org.json.JSONObject;
 /**
  * Translates English speech WAV audio into verbatim Brazilian Portuguese speech via Gemini REST
  * APIs:
- * 1. gemini-3.5-flash-lite: English audio -> verbatim Brazilian Portuguese text.
- * 2. gemini-3.8-flash-lite-tts: Brazilian Portuguese text -> pt-BR WAV audio.
+ * 1. gemini-3.5-flash-lite (generateContent): English audio -> verbatim Brazilian Portuguese text.
+ * 2. gemini-3.8-flash-lite-tts (interactions): Brazilian Portuguese text -> unhurried pt-BR audio.
  */
 final class GeminiTranslator {
   private static final String BASE_URL =
       "https://generativelanguage.googleapis.com/v1beta/models/";
+  private static final String INTERACTIONS_URL =
+      "https://generativelanguage.googleapis.com/v1beta/interactions";
   private static final String TRANSLATE_MODEL = "gemini-3.5-flash-lite";
   private static final String TTS_MODEL = "gemini-3.8-flash-lite-tts";
   private static final String TTS_VOICE = "Kore";
+  private static final String TTS_STYLE =
+      "fala clara, calma e um pouco mais devagar em Português do Brasil";
+  private static final int TTS_SAMPLE_RATE_HZ = 24000;
 
   private static final int CONNECT_TIMEOUT_MS = 15000;
   private static final int READ_TIMEOUT_MS = 30000;
@@ -129,42 +134,53 @@ final class GeminiTranslator {
 
   private byte[] synthesizeBrazilianPortuguese(String portugueseText) throws IOException {
     try {
-      JSONObject speechConfig =
+      JSONObject annotation =
+          new JSONObject().put("type", "speech_metadata").put("style", TTS_STYLE);
+
+      JSONObject textItem =
           new JSONObject()
-              .put("languageCode", "pt-BR")
-              .put(
-                  "voiceConfig",
-                  new JSONObject()
-                      .put("prebuiltVoiceConfig", new JSONObject().put("voiceName", TTS_VOICE)));
+              .put("type", "text")
+              .put("text", portugueseText)
+              .put("annotations", new JSONArray().put(annotation));
+
+      JSONObject userInput =
+          new JSONObject()
+              .put("type", "user_input")
+              .put("content", new JSONArray().put(textItem));
+
+      JSONObject responseFormat =
+          new JSONObject()
+              .put("type", "audio")
+              .put("mime_type", "audio/l16")
+              .put("sample_rate", TTS_SAMPLE_RATE_HZ);
 
       JSONObject generationConfig =
           new JSONObject()
-              .put("responseModalities", new JSONArray().put("AUDIO"))
-              .put("speechConfig", speechConfig);
+              .put("speech_config", new JSONArray().put(new JSONObject().put("voice", TTS_VOICE)));
 
       JSONObject request =
           new JSONObject()
-              .put(
-                  "contents",
-                  new JSONArray()
-                      .put(
-                          new JSONObject()
-                              .put(
-                                  "parts",
-                                  new JSONArray()
-                                      .put(new JSONObject().put("text", portugueseText)))))
-              .put("generationConfig", generationConfig);
+              .put("model", TTS_MODEL)
+              .put("input", new JSONArray().put(userInput))
+              .put("response_format", responseFormat)
+              .put("generation_config", generationConfig);
 
-      JSONObject response = postGenerateContent(TTS_MODEL, request);
-      JSONArray parts = extractFirstCandidateParts(response);
-      for (int i = 0; i < parts.length(); i++) {
-        JSONObject part = parts.getJSONObject(i);
-        if (part.has("inlineData")) {
-          JSONObject inlineData = part.getJSONObject("inlineData");
-          String mimeType = inlineData.optString("mimeType", "audio/wav");
-          String data = inlineData.getString("data");
-          byte[] rawAudio = Base64.getDecoder().decode(data);
-          return WavUtil.ensureWav(rawAudio, mimeType);
+      JSONObject response = postJson(INTERACTIONS_URL, request);
+      JSONArray steps = response.optJSONArray("steps");
+      if (steps != null) {
+        for (int i = 0; i < steps.length(); i++) {
+          JSONArray content = steps.getJSONObject(i).optJSONArray("content");
+          if (content == null) {
+            continue;
+          }
+          for (int j = 0; j < content.length(); j++) {
+            JSONObject item = content.getJSONObject(j);
+            if ("audio".equals(item.optString("type")) && item.has("data")) {
+              String mimeType = item.optString("mime_type", "audio/l16; rate=" + TTS_SAMPLE_RATE_HZ);
+              byte[] rawAudio = Base64.getDecoder().decode(item.getString("data"));
+              return WavUtil.ensureWav(rawAudio, mimeType);
+            }
+          }
         }
       }
       throw new IOException("No audio returned by Gemini TTS");
@@ -175,7 +191,12 @@ final class GeminiTranslator {
 
   private JSONObject postGenerateContent(String model, JSONObject payload)
       throws IOException, JSONException {
-    URL url = new URL(BASE_URL + model + ":generateContent");
+    return postJson(BASE_URL + model + ":generateContent", payload);
+  }
+
+  private JSONObject postJson(String endpointUrl, JSONObject payload)
+      throws IOException, JSONException {
+    URL url = new URL(endpointUrl);
     HttpURLConnection conn = (HttpURLConnection) url.openConnection();
     try {
       conn.setRequestMethod("POST");

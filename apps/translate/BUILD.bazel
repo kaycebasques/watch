@@ -25,6 +25,7 @@ android_library(
         ":translate_config",
     ],
     manifest = "AndroidManifest.xml",
+    resource_files = glob(["res/**"]),
 )
 
 android_binary(

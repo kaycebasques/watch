@@ -85,6 +85,9 @@ the Brazilian Portuguese phrase, and play it back on the watch speaker.
    Approve the microphone prompt on the watch on first launch (or pre-grant via
    `./bazelisk run //:adb -- shell pm grant dev.kayce.watch.translate android.permission.RECORD_AUDIO`).
 
+3. **Pin to your watch face (optional):** Long-press your watch face →
+   **Customize** → tap a complication slot → **App shortcut** → **Translate**.
+
 ### Useful options and day-to-day commands
 
 ```bash
